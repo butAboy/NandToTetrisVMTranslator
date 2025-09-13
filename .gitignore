@@ -1,0 +1,10 @@
+.vscode/
+
+# ignore the test folder -> just used it for testing how the VM translator translates .vm files in a folder
+TestFolder/
+
+# ignore pycache
+_pycache_/
+
+# ignore the test.py
+TEST.py
