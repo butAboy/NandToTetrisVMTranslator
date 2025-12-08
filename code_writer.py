@@ -23,7 +23,8 @@ def writer(filePath : str):
     # the static variable for a given file is of the form "fileName.i; this is applicable to all labels within the file"
     fileName = file_path.with_suffix('').name
     # any label within a function in a file is written as => fileName.funcName$label
-    funcName = 'main'
+    # funcName = 'main'
+    funcName = 'bootstrap'
 
     comparison_count = 0    # Counter for the 'result' and 'true' label of the comparison operator
     return_count = 0    #counter for no. of return statements in a function.
@@ -135,7 +136,7 @@ def writer(filePath : str):
             
             operandY = pop()
             reg_indx.append(temp_i-1)
-            
+            # if an issues arises add file and func name to true and result labels to make them more unique.
             true = f'TRUE_{comparison_count}'
             result = f'RESULT_{comparison_count}'
             # D=-1, -1 is returns 1111111111111111 in two's compliment which we chose to rep true
@@ -210,7 +211,7 @@ def writer(filePath : str):
             
 
 
-        elif command == "or":  # x and y, results in popping y first from the stack then x
+        elif command == "or":  # x or y, results in popping y first from the stack then x
             reg_indx = []
 
             operandX = pop()
@@ -227,7 +228,7 @@ def writer(filePath : str):
             #set temp_i back to 0 
             temp_i = 0
 
-        elif command == "not":  # x and y, results in popping y first from the stack then x
+        elif command == "not":  # not x, results in popping x first from the stack then evaluate NOT
             reg_indx = []
 
             operandX = pop()
@@ -321,7 +322,10 @@ def writer(filePath : str):
         nonlocal funcName, fileName
         # we use the standard (fileName.funcName$labelName) to give a unique name to each label generated.
         comment = f'//Label'
-        code = f'({fileName}.{funcName}${labelName})'
+        if '.' in funcName:
+            code = f'({funcName}${labelName})'
+        else:
+            code = f'({fileName}.{funcName}${labelName})'
 
         file.write( comment + '\n')
         file.write(code + '\n')
@@ -334,7 +338,10 @@ def writer(filePath : str):
         comment ='//GOTO label -> unconditional jump'
         code = ''
         nonlocal funcName, fileName
-        label = f'{fileName}.{funcName}${labelName}'
+        if '.' in funcName:
+            label = f'{funcName}${labelName}'
+        else:
+            label = f'{fileName}.{funcName}${labelName}'
         code = f'@{label}\n0;JMP'
 
         file.write( comment + '\n')
@@ -344,7 +351,10 @@ def writer(filePath : str):
     def writeIf(labelName:str):
         # pop conditon value from stack and then check if its true jump to labelName instruction address 
         nonlocal funcName,fileName,temp_map
-        label = f'{fileName}.{funcName}${labelName}'
+        if '.' in funcName:
+            label = f'{funcName}${labelName}'
+        else:
+            label = f'{fileName}.{funcName}${labelName}'
         comment =f'//IF-GOTO label -> if condition true, jump to {label}'
         code = f'@SP\nAM=M-1\nD=M\n@{label}\nD;JNE'
         
@@ -370,28 +380,29 @@ def writer(filePath : str):
         file.write(f'//declare function => function {funcLabel} {nVars} local vars\n')
         file.write(f'({funcLabel})\n')
         # initialize nVars local variables
-        file.write(init_localVars)
+        file.write(init_localVars) 
 
     
     def writeCall(name:str, nArgs):    # vm code function call is of the form 'call f nArgs'
         """ This takes a name param for the function and an int "nArgs" indicating the no. of args
-            that is passed to the function.
+            that is passed to the function. Note that bfr writeCall is called the caller function must have
+            already pushed the necessary arguments onto the stack.
         """
         # call function funcName with nArgs passed. NB -> Calling a function in the VM code always happens like this; PUSH nArgs
         # SAVE caller's state, repositon ARG and LCL then GOTO functionName label
         nonlocal fileName, funcName, return_count    # NB-> funcName = name of caller, while name = name of called function
 
-        if '.' in name:  #external files cumpolsorily calls a function with its namespace i.e "call anotherFile.funcName i"
+        if '.' in name:  #external files compulsorily calls a function with its namespace i.e "call anotherFile.funcName i"
             calledFuncLabel = f'{name}'
-            print(name)
-        else:
+            # print(name)
+        else: # this else block is helpful if a class or file attempts to call a function defined in itself. 
             calledFuncLabel = f'{fileName}.{name}' 
         #generate return address (fileName.funcName$ret.i). 'i' is the nth return label within the function
         return_addr = f'{fileName}.{funcName}$ret.{return_count}'
         # push return address and frame of the caller to stack.
         pushRetAddr = f'//save return address and caller\'s frame\n@{return_addr}\nD=A\n@SP\nA=M\nM=D\n@SP\nM=M+1\n'
         pushLCL = f'@LCL\nD=M\n@SP\nA=M\nM=D\n@SP\nM=M+1\n'
-        pushARG = f'@ARG\nD=M\n@SP\nA=M\nM=D\n@SP\nM=M+1\n'
+        pushARG = f'@ARG\nD=M\n@SP\nA=M\nM=D\n@SP\nM=M+1\n' # NB- Here we're pushing the address of the caller's ARG onto the stack
         pushTHIS = f'@THIS\nD=M\n@SP\nA=M\nM=D\n@SP\nM=M+1\n'
         pushTHAT = f'@THAT\nD=M\n@SP\nA=M\nM=D\n@SP\nM=M+1\n'
         # reposition ARG & LCL
@@ -486,7 +497,7 @@ def writer(filePath : str):
     # Bootstrap code
     # bootstrap = f'@SP\n@256\nD=A\n@SP\nM=D\n//Call Sys.init\n@Sys.init\n0;JMP\n'
     # file.write('//BOOTSTRAP\n' + bootstrap)
-    file.write(f'//Set SP\n@SP\n@256\nD=A\n@SP\nM=D\n')
+    file.write(f'//BOOTSTRAP - Set SP\n@SP\n@256\nD=A\n@SP\nM=D\n')
     writeCall('Sys.init', 0)
     file.write(f'//COMMENT: after bootstraping, the starting stack becomes RAM[262]\n')
     print(fileName)

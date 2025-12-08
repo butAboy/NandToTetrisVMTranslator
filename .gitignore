@@ -1,10 +1,11 @@
 .vscode/
 
 # ignore the test folder -> just used it for testing how the VM translator translates .vm files in a folder
-TestFolder/
+# TestFolder/
 
 # ignore pycache
-_pycache_/
+__pycache__/
 
-# ignore the test.py
+# ignore the test.py, tempCode file
 TEST.py
+tempCodeRunnerFile.py
